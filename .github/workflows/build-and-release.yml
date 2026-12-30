@@ -51,6 +51,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
-          gh release create "$TAG" weaponmechanics-build/build/libs/WeaponMechanics-*.jar \
-            --title "$TAG" \
-            --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists, skipping creation."
+          else
+            gh release create "$TAG" weaponmechanics-build/build/libs/WeaponMechanics-*.jar \
+              --title "$TAG" \
+              --generate-notes
+          fi

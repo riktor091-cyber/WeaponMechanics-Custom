@@ -21,7 +21,7 @@ import me.deecaad.weaponmechanics.weapon.reload.ammo.AmmoConfig;
 import me.deecaad.weaponmechanics.weapon.shoot.ShootHandler;
 import me.deecaad.weaponmechanics.wrappers.PlayerWrapper;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -49,8 +49,7 @@ public class MythicMobsWeaponShootSkill implements ITargetedEntitySkill, ITarget
     private final double upOffset;
     private final boolean consumeAmmo;
     private final boolean includeHeldSlot;
-    private final String formattedNoAmmoMessage;
-    private final @Nullable Component noAmmoActionBarComponent;
+    private final @Nullable Component noAmmoComponent;
     private final boolean noAmmoActionBar;
     private final long noAmmoCooldownMillis;
     private final String ammoOwnerMode;
@@ -77,13 +76,10 @@ public class MythicMobsWeaponShootSkill implements ITargetedEntitySkill, ITarget
         this.includeHeldSlot = config.getBoolean("includeHeldSlot", false);
 
         String rawNoAmmoMessage = config.getString("noAmmoMessage", "You don't have ammo!");
-        this.formattedNoAmmoMessage = (rawNoAmmoMessage == null || rawNoAmmoMessage.isEmpty())
-            ? ""
-            : StringUtil.colorBukkit(rawNoAmmoMessage);
+        this.noAmmoComponent = (rawNoAmmoMessage == null || rawNoAmmoMessage.isEmpty())
+            ? null
+            : MiniMessage.miniMessage().deserialize(StringUtil.colorAdventure(rawNoAmmoMessage));
         this.noAmmoActionBar = config.getBoolean("noAmmoActionBar", false);
-        this.noAmmoActionBarComponent = (this.noAmmoActionBar && !this.formattedNoAmmoMessage.isEmpty())
-            ? LegacyComponentSerializer.legacySection().deserialize(this.formattedNoAmmoMessage)
-            : null;
         this.noAmmoCooldownMillis = Math.max(0L, config.getLong(new String[]{"noAmmoCooldown", "noAmmoCooldownMs"}, 1000L));
 
         String rawOwnerMode = config.getString("ammoOwner", "auto");
@@ -295,7 +291,7 @@ public class MythicMobsWeaponShootSkill implements ITargetedEntitySkill, ITarget
     }
 
     private void sendNoAmmoFeedback(Player owner) {
-        if (formattedNoAmmoMessage.isEmpty())
+        if (noAmmoComponent == null)
             return;
 
         if (noAmmoCooldownMillis > 0L) {
@@ -310,10 +306,10 @@ public class MythicMobsWeaponShootSkill implements ITargetedEntitySkill, ITarget
             lastNoAmmoNotice.put(owner.getUniqueId(), now);
         }
 
-        if (noAmmoActionBar && noAmmoActionBarComponent != null) {
-            owner.sendActionBar(noAmmoActionBarComponent);
+        if (noAmmoActionBar) {
+            owner.sendActionBar(noAmmoComponent);
         } else {
-            owner.sendMessage(formattedNoAmmoMessage);
+            owner.sendMessage(noAmmoComponent);
         }
     }
 

@@ -1,0 +1,75 @@
+# ==============================================================================
+# WeaponMechanics Custom v4.3.1-riktor.2 — MythicMobs Examples
+# Copy the sections you need into plugins/MythicMobs/Mobs/ (or Skills/)
+# Note: noAmmoMessage supports BOTH MiniMessage (<red>, <gold>) and legacy (&c, &e).
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. AH-1Z Attack Helicopter (Updated for v4.3.1-riktor.2)
+#    Demonstrates: MiniMessage noAmmoMessage, local offsets, consumeAmmo,
+#    includeHeldSlot, ammoOwner, noAmmoActionBar, noAmmoCooldown,
+#    useWeaponOffsets=false, fireFrom=eye, triggerOutOfAmmo, and speedMultiplier.
+# ------------------------------------------------------------------------------
+ah1z:
+  Type: bee
+  Display: '&aah1z'
+  Options:
+    MovementSpeed: 0.3
+    PreventRandomLook: true
+    LockBodyRotation: true
+    Silent: true
+    Collidable: true
+  Skills:
+  - model{mid=model;s=3.0;ride=true;drive=true} @self ~onSpawn
+  - bodyclamp{mid=model;i=turret;min=-180;max=180;s=20} @self ~onTimer:2
+  - mountmodel{mid=model;seat=seat_driver;driver=true;mode=flying} @trigger ~onInteract
+  - weaponMechanicsShoot{weapon=ak47;consumeAmmo=true;ammoOwner=auto;includeHeldSlot=true;noAmmoMessage="<red>Mermi bitti!";noAmmoActionBar=true;noAmmoCooldown=1000;triggerOutOfAmmo=true;spread=0.5;head=true;useWeaponOffsets=false;fireFrom=eye;forward=5.0;up=1.2;right=0.0;speedMultiplier=1.0;debug=false} @Forward{f=150} ~onInteract
+
+# ------------------------------------------------------------------------------
+# 2. Automatic Twin-Barrel Turret (Per-Projectile Spread + Ammo Cost Override)
+#    Demonstrates: shotgun/multi-pellet independent spread (Projectiles_Per_Shot > 1),
+#    passenger-only ammo charging, custom ammoCost=2, high projectile speed,
+#    anti-spam ActionBar notice (1500ms cooldown), and muzzle offset without
+#    handheld Shoot.Offsets skew.
+# ------------------------------------------------------------------------------
+auto_turret:
+  Type: armor_stand
+  Display: '&6Auto Turret'
+  Options:
+    Silent: true
+    Invincible: true
+  Skills:
+  - weaponMechanicsShoot{weapon=spas12;consumeAmmo=true;ammoOwner=passenger;ammoCost=2;includeHeldSlot=true;noAmmoMessage="&cTaret mermisi bitti!";noAmmoActionBar=true;noAmmoCooldown=1500;spread=4.5;useWeaponOffsets=false;fireFrom=eye;forward=1.8;right=0.4;up=0.2;speedMultiplier=1.35} @Target ~onTimer:10
+
+# ------------------------------------------------------------------------------
+# 3. Shoulder-Mounted Cannon (Ground-Anchored Offset + Trigger Ammo Owner)
+#    Demonstrates: fireFrom=feet, explicit ammoOwner=trigger, chat noAmmoMessage
+#    with custom cooldown (2000ms), and debug logging for setup verification.
+# ------------------------------------------------------------------------------
+shoulder_cannon_demo:
+  Type: husk
+  Display: '&eCannon Test'
+  Skills:
+  - weaponMechanicsShoot{weapon=rpg7;consumeAmmo=true;ammoOwner=trigger;noAmmoMessage="&eRoket kalmadı!";noAmmoActionBar=false;noAmmoCooldown=2000;triggerOutOfAmmo=true;useWeaponOffsets=false;fireFrom=feet;forward=1.5;up=2.2;right=-0.6;speedMultiplier=0.9;debug=true} @Forward{f=80} ~onInteract
+
+# ------------------------------------------------------------------------------
+# 4. Standard NPC Guard (Original Fast Path — Zero Custom Overhead)
+#    Demonstrates: default WeaponMechanicsAPI.shoot(...) path preserved when
+#    consumeAmmo=false, offsets=0, spread=0, speedMultiplier=1.0,
+#    useWeaponOffsets=true, fireFrom=shootLocation.
+# ------------------------------------------------------------------------------
+wm_guard:
+  Type: pillager
+  Display: '&7Guard'
+  Skills:
+  - weaponMechanicsShoot{weapon=ak47;head=true} @Target ~onTimer:20
+
+# ------------------------------------------------------------------------------
+# 5. Player-Cast Skill Example (Explicit Caster Owner — put in Skills/*.yml)
+#    Demonstrates: ammoOwner=caster when the skill is cast directly by a Player
+#    (e.g. via MythicItems / Crucial / player triggers), honoring WM's own
+#    Shoot.Offsets and active hotbar slot ammo exclusion (includeHeldSlot=false).
+# ------------------------------------------------------------------------------
+PlayerRifleShot:
+  Skills:
+  - weaponMechanicsShoot{weapon=ak47;consumeAmmo=true;ammoOwner=caster;includeHeldSlot=false;noAmmoMessage="&cŞarjörlük mermi yok!";noAmmoActionBar=true;noAmmoCooldown=1000;spread=1.0;useWeaponOffsets=true;fireFrom=shootLocation} @Forward{f=100}
