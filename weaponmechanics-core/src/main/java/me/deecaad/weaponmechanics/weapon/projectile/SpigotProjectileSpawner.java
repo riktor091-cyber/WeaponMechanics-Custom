@@ -9,8 +9,7 @@ import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Iterator;
-import java.util.LinkedList;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -28,7 +27,7 @@ public class SpigotProjectileSpawner extends ProjectileSpawner implements Runnab
      */
     public SpigotProjectileSpawner(@NotNull Plugin plugin) {
         super(plugin);
-        this.projectiles = new LinkedList<>();
+        this.projectiles = new ArrayList<>();
     }
 
     @Override
@@ -63,25 +62,34 @@ public class SpigotProjectileSpawner extends ProjectileSpawner implements Runnab
         if (!Bukkit.getServer().isPrimaryThread())
             throw new IllegalStateException("This method must be called on the primary thread");
 
-        Iterator<AProjectile> iterator = projectiles.iterator();
-        while (iterator.hasNext()) {
-            AProjectile projectile = iterator.next();
+        // In-place compaction avoids LinkedList node churn while preserving tick order.
+        int writeIndex = 0;
+        for (int i = 0; i < projectiles.size(); i++) {
+            AProjectile projectile = projectiles.get(i);
             if (projectile.isDead()) {
                 projectile.remove();
-                iterator.remove();
                 continue;
             }
 
             try {
                 if (projectile.tick()) {
                     projectile.remove();
-                    iterator.remove();
+                    continue;
                 }
             } catch (Throwable ex) {
                 WeaponMechanics.getInstance().debugger.warning("An unhandled exception occurred while ticking a projectile", ex);
                 projectile.remove();
-                iterator.remove();
+                continue;
             }
+
+            if (writeIndex != i) {
+                projectiles.set(writeIndex, projectile);
+            }
+            writeIndex++;
+        }
+
+        if (writeIndex < projectiles.size()) {
+            projectiles.subList(writeIndex, projectiles.size()).clear();
         }
     }
 }

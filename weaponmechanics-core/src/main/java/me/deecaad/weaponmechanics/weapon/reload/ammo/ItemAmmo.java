@@ -11,6 +11,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
+import java.util.Map;
 import java.util.Objects;
 
 public class ItemAmmo implements IAmmoType {
@@ -38,6 +39,11 @@ public class ItemAmmo implements IAmmoType {
 
     @Override
     public boolean hasAmmo(PlayerWrapper wrapper) {
+        return hasAmmo(wrapper, false);
+    }
+
+    @Override
+    public boolean hasAmmo(PlayerWrapper wrapper, boolean includeHeldSlot) {
         PlayerInventory inventory = wrapper.getPlayer().getInventory();
         boolean convert = NumberUtil.hasMillisPassed(wrapper.getLastAmmoConvert(), WeaponMechanics.getInstance().getConfiguration().getInt("Milliseconds_Between_Ammo_Conversions", 10000));
         boolean hasAmmo = false;
@@ -46,7 +52,7 @@ public class ItemAmmo implements IAmmoType {
         for (int i = 0; i < 36; ++i) {
 
             // Do not consume held item since it is probably a weapon
-            if (i == inventory.getHeldItemSlot())
+            if (!includeHeldSlot && i == inventory.getHeldItemSlot())
                 continue;
 
             ItemStack potentialAmmo = inventory.getItem(i);
@@ -101,6 +107,11 @@ public class ItemAmmo implements IAmmoType {
 
     @Override
     public int removeAmmo(ItemStack weapon, PlayerWrapper wrapper, int amount, int maximumMagSize) {
+        return removeAmmo(weapon, wrapper, amount, maximumMagSize, false);
+    }
+
+    @Override
+    public int removeAmmo(ItemStack weapon, PlayerWrapper wrapper, int amount, int maximumMagSize, boolean includeHeldSlot) {
         PlayerInventory inventory = wrapper.getPlayer().getInventory();
         int magazineSlot = -1;
         int total = 0;
@@ -108,7 +119,7 @@ public class ItemAmmo implements IAmmoType {
         for (int i = 0; i < 36; i++) {
 
             // Do not consume held item since it is probably a weapon
-            if (i == inventory.getHeldItemSlot())
+            if (!includeHeldSlot && i == inventory.getHeldItemSlot())
                 continue;
 
             ItemStack potentialAmmo = inventory.getItem(i);
@@ -200,6 +211,11 @@ public class ItemAmmo implements IAmmoType {
 
     @Override
     public int getMaximumAmmo(PlayerWrapper playerWrapper, int maximumMagazineSize) {
+        return getMaximumAmmo(playerWrapper, maximumMagazineSize, false);
+    }
+
+    @Override
+    public int getMaximumAmmo(PlayerWrapper playerWrapper, int maximumMagazineSize, boolean includeHeldSlot) {
         PlayerInventory playerInventory = playerWrapper.getPlayer().getInventory();
 
         int amount = 0;
@@ -208,7 +224,7 @@ public class ItemAmmo implements IAmmoType {
         for (int i = 0; i < 36; ++i) {
 
             // Don't check currently held slot either since it's weapon
-            if (i == playerInventory.getHeldItemSlot())
+            if (!includeHeldSlot && i == playerInventory.getHeldItemSlot())
                 continue;
 
             ItemStack potentialAmmo = playerInventory.getItem(i);
@@ -231,8 +247,8 @@ public class ItemAmmo implements IAmmoType {
 
     private void giveOrDrop(Player player, ItemStack itemStack, int amount) {
 
-        // More compatible this way if this gets changed in the future
-        int maximumStackSize = player.getInventory().getMaxStackSize();
+        // Respect both the item's max stack size and the inventory's max stack size
+        int maximumStackSize = Math.max(1, Math.min(itemStack.getMaxStackSize(), player.getInventory().getMaxStackSize()));
 
         while (amount > maximumStackSize) {
 
@@ -240,7 +256,7 @@ public class ItemAmmo implements IAmmoType {
             // while adding it to player inventory
             ItemStack clone = itemStack.clone();
 
-            clone.setAmount(amount);
+            clone.setAmount(maximumStackSize);
             giveOrDrop(player, clone);
             amount -= maximumStackSize;
         }
@@ -258,11 +274,13 @@ public class ItemAmmo implements IAmmoType {
         Inventory inventory = player.getInventory();
         AdventureUtil.updatePlaceholders(player, itemStack);
 
-        // Check if inventory doesn't have any free slots
-        if (inventory.firstEmpty() == -1) {
-            player.getWorld().dropItemNaturally(player.getLocation().add(0.0, 1.0, 0.0), itemStack);
-            return;
+        // addItem merges into existing partial stacks before using empty slots;
+        // drop only what genuinely cannot fit.
+        Map<Integer, ItemStack> leftovers = inventory.addItem(itemStack);
+        if (!leftovers.isEmpty()) {
+            for (ItemStack leftover : leftovers.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation().add(0.0, 1.0, 0.0), leftover);
+            }
         }
-        inventory.addItem(itemStack);
     }
 }

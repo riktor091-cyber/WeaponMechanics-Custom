@@ -31,6 +31,20 @@ import java.util.List;
 public class ShootLocationChooser implements Serializer<ShootLocationChooser> {
 
     private static final Vector UP = new Vector(0, 1, 0);
+    private static volatile boolean vivecraftChecked;
+    private static volatile boolean vivecraftInstalled;
+
+    public static void refreshVivecraftHook() {
+        vivecraftInstalled = Bukkit.getPluginManager().getPlugin("Vivecraft_Spigot_Extensions") != null;
+        vivecraftChecked = true;
+    }
+
+    private static boolean isVivecraftInstalled() {
+        if (!vivecraftChecked) {
+            refreshVivecraftHook();
+        }
+        return vivecraftInstalled;
+    }
 
     private @NotNull ShootLocation def; // default
     private @Nullable ShootLocation vr; // When in VR
@@ -71,7 +85,7 @@ public class ShootLocationChooser implements Serializer<ShootLocationChooser> {
         Location source = null;
 
         // Check if this entity is a Vivecraft player
-        if (shooter instanceof Player player && Bukkit.getPluginManager().getPlugin("Vivecraft_Spigot_Extensions") != null) {
+        if (shooter instanceof Player player && isVivecraftInstalled()) {
             VRPose pose = VRAPI.instance().getVRPose(player);
             if (pose != null) {
                 VRBodyPartData controller = isMainHand ? pose.getMainHand() : pose.getOffHand();
@@ -137,7 +151,7 @@ public class ShootLocationChooser implements Serializer<ShootLocationChooser> {
      * @return The controller position, or <code>null</code>
      */
     public static @Nullable Location getControllerPos(@NotNull LivingEntity entity, boolean isMainHand) {
-        if (entity instanceof Player player && Bukkit.getPluginManager().getPlugin("Vivecraft_Spigot_Extensions") != null) {
+        if (entity instanceof Player player && isVivecraftInstalled()) {
             VRPose pose = VRAPI.instance().getVRPose(player);
             if (pose != null) {
                 VRBodyPartData controller = isMainHand ? pose.getMainHand() : pose.getOffHand();

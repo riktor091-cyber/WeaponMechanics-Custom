@@ -1,5 +1,6 @@
 package me.deecaad.weaponmechanics.listeners.trigger;
 
+import com.destroystokyo.paper.event.entity.EntityRemoveFromWorldEvent;
 import me.deecaad.weaponmechanics.WeaponMechanics;
 import me.deecaad.weaponmechanics.events.EntityToggleInMidairEvent;
 import me.deecaad.weaponmechanics.events.EntityToggleStandEvent;
@@ -170,6 +171,17 @@ public class TriggerEntityListeners implements Listener {
 
         // If entity had EntityWrapper data, remove it
         WeaponMechanics.getInstance().removeEntityWrapper(e.getEntity());
+    }
+
+    @EventHandler
+    public void removeFromWorld(EntityRemoveFromWorldEvent e) {
+        Entity entity = e.getEntity();
+
+        // Players are cleaned up on PlayerQuitEvent (avoid clearing across world changes/respawns)
+        if (entity.getType() == EntityType.PLAYER || !(entity instanceof LivingEntity livingEntity))
+            return;
+
+        WeaponMechanics.getInstance().removeEntityWrapper(livingEntity);
     }
 
     @EventHandler

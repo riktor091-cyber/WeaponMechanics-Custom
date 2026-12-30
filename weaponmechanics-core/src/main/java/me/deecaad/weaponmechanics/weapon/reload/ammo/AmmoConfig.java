@@ -80,8 +80,15 @@ public class AmmoConfig implements Serializer<AmmoConfig> {
     }
 
     public boolean hasAmmo(String weaponTitle, ItemStack weapon, PlayerWrapper player) {
+        return hasAmmo(weaponTitle, weapon, player, false, true);
+    }
+
+    public boolean hasAmmo(String weaponTitle, ItemStack weapon, PlayerWrapper player, boolean includeHeldSlot, boolean triggerSwitchMechanics) {
+        if (ammunitions.isEmpty())
+            return false;
+
         int index = getCurrentAmmoIndex(weapon);
-        if (ammunitions.get(index).getType().hasAmmo(player)) {
+        if (ammunitions.get(index).getType().hasAmmo(player, includeHeldSlot)) {
             return true;
         }
 
@@ -97,11 +104,11 @@ public class AmmoConfig implements Serializer<AmmoConfig> {
             if (i == index)
                 continue; // already checked for this ^^^
 
-            if (!ammunitions.get(i).getType().hasAmmo(player))
+            if (!ammunitions.get(i).getType().hasAmmo(player, includeHeldSlot))
                 continue;
 
             setCurrentAmmoIndex(weapon, i);
-            if (switchMechanics != null)
+            if (triggerSwitchMechanics && switchMechanics != null)
                 switchMechanics.use(new CastData(player.getPlayer(), weaponTitle, weapon));
             return true;
         }
@@ -110,9 +117,13 @@ public class AmmoConfig implements Serializer<AmmoConfig> {
     }
 
     public int removeAmmo(ItemStack weapon, PlayerWrapper player, int amount, int maximumMagazineSize) {
+        return removeAmmo(weapon, player, amount, maximumMagazineSize, false);
+    }
+
+    public int removeAmmo(ItemStack weapon, PlayerWrapper player, int amount, int maximumMagazineSize, boolean includeHeldSlot) {
         if (amount == 0)
             return 0;
-        return getCurrentAmmo(weapon).getType().removeAmmo(weapon, player, amount, maximumMagazineSize);
+        return getCurrentAmmo(weapon).getType().removeAmmo(weapon, player, amount, maximumMagazineSize, includeHeldSlot);
     }
 
     public void giveAmmo(ItemStack weapon, PlayerWrapper playerWrapper, int amount, int maximumMagazineSize) {
@@ -122,7 +133,11 @@ public class AmmoConfig implements Serializer<AmmoConfig> {
     }
 
     public int getMaximumAmmo(ItemStack weapon, PlayerWrapper player, int maximumMagazineSize) {
-        return getCurrentAmmo(weapon).getType().getMaximumAmmo(player, maximumMagazineSize);
+        return getMaximumAmmo(weapon, player, maximumMagazineSize, false);
+    }
+
+    public int getMaximumAmmo(ItemStack weapon, PlayerWrapper player, int maximumMagazineSize, boolean includeHeldSlot) {
+        return getCurrentAmmo(weapon).getType().getMaximumAmmo(player, maximumMagazineSize, includeHeldSlot);
     }
 
     @Override

@@ -12,6 +12,7 @@ import me.deecaad.core.mechanics.Mechanics;
 import me.deecaad.core.placeholder.PlaceholderData;
 import me.deecaad.core.placeholder.PlaceholderMessage;
 import me.deecaad.core.utils.NumberUtil;
+import me.deecaad.core.utils.RandomUtil;
 import me.deecaad.core.utils.StringUtil;
 import me.deecaad.weaponmechanics.WeaponMechanics;
 import me.deecaad.weaponmechanics.utils.CustomTag;
@@ -656,16 +657,24 @@ public class ShootHandler implements IValidator, TriggerListener {
      * would require EntityWrapper.
      */
     public void shoot(LivingEntity livingEntity, String weaponTitle, Vector normalizedDirection) {
-        shootInternal(livingEntity, weaponTitle, null, normalizedDirection);
+        shootInternal(livingEntity, weaponTitle, null, normalizedDirection, 0.0, 1.0);
     }
 
     /** Fire from an explicit origin without modifying the caller's location or direction. */
     public void shoot(LivingEntity livingEntity, String weaponTitle, Location origin, Vector direction) {
-        Vector aim = direction.lengthSquared() < 1.0E-6 ? livingEntity.getEyeLocation().getDirection() : direction.clone().normalize();
-        shootInternal(livingEntity, weaponTitle, origin.clone().setDirection(aim), aim);
+        shoot(livingEntity, weaponTitle, origin, direction, 0.0, 1.0);
     }
 
-    private void shootInternal(LivingEntity livingEntity, String weaponTitle, @Nullable Location origin, Vector normalizedDirection) {
+    /**
+     * Fire from an explicit origin with optional per-projectile spread (in radians) and speed
+     * multiplier, without modifying the caller's location or direction.
+     */
+    public void shoot(LivingEntity livingEntity, String weaponTitle, Location origin, Vector direction, double spreadRadians, double speedMultiplier) {
+        Vector aim = direction.lengthSquared() < 1.0E-6 ? livingEntity.getEyeLocation().getDirection() : direction.clone().normalize();
+        shootInternal(livingEntity, weaponTitle, origin.clone().setDirection(aim), aim, Math.max(0.0, spreadRadians), speedMultiplier);
+    }
+
+    private void shootInternal(LivingEntity livingEntity, String weaponTitle, @Nullable Location origin, Vector normalizedDirection, double spreadRadians, double speedMultiplier) {
         Configuration config = WeaponMechanics.getInstance().getWeaponConfigurations();
 
         MechanicManager shootMechanics = config.getObject(weaponTitle + ".Shoot.Mechanics", MechanicManager.class);
@@ -681,14 +690,26 @@ public class ShootHandler implements IValidator, TriggerListener {
             EntityWrapper entityWrapper = WeaponMechanics.getInstance().getEntityWrapper(livingEntity);
             shootLocation = getShootLocation(entityWrapper, weaponTitle, true);
         }
-        double projectileSpeed = config.getDouble(weaponTitle + ".Shoot.Projectile_Speed");
+        double projectileSpeed = config.getDouble(weaponTitle + ".Shoot.Projectile_Speed") * speedMultiplier;
+        double spreadTan = spreadRadians > 0.0 ? Math.tan(spreadRadians) : 0.0;
 
         for (int i = 0; i < config.getInt(weaponTitle + ".Shoot.Projectiles_Per_Shot"); ++i) {
 
             Location perProjectileShootLocation = shootLocation.clone();
+            Vector projectileDirection = normalizedDirection.clone();
+            if (spreadTan > 0.0) {
+                projectileDirection.setX(projectileDirection.getX() + RandomUtil.range(-spreadTan, spreadTan));
+                projectileDirection.setY(projectileDirection.getY() + RandomUtil.range(-spreadTan, spreadTan));
+                projectileDirection.setZ(projectileDirection.getZ() + RandomUtil.range(-spreadTan, spreadTan));
+                if (projectileDirection.lengthSquared() < 1.0E-6) {
+                    projectileDirection = normalizedDirection.clone();
+                } else {
+                    projectileDirection.normalize();
+                }
+            }
 
             // Only create bullet first if WeaponShootEvent changes
-            WeaponProjectile bullet = projectile.create(livingEntity, perProjectileShootLocation, normalizedDirection.clone().multiply(projectileSpeed), null, weaponTitle, null);
+            WeaponProjectile bullet = projectile.create(livingEntity, perProjectileShootLocation, projectileDirection.multiply(projectileSpeed), null, weaponTitle, null);
 
             WeaponShootEvent shootEvent = new WeaponShootEvent(bullet);
             Bukkit.getPluginManager().callEvent(shootEvent);

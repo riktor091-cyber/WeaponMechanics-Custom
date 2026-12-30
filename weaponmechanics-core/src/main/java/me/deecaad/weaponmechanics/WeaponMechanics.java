@@ -43,6 +43,7 @@ import me.deecaad.weaponmechanics.weapon.projectile.ProjectileSpawner;
 import me.deecaad.weaponmechanics.weapon.projectile.SpigotProjectileSpawner;
 import me.deecaad.weaponmechanics.weapon.projectile.weaponprojectile.Projectile;
 import me.deecaad.weaponmechanics.weapon.reload.ammo.Ammo;
+import me.deecaad.weaponmechanics.weapon.shoot.ShootLocationChooser;
 import me.deecaad.weaponmechanics.weapon.stats.PlayerStat;
 import me.deecaad.weaponmechanics.weapon.stats.WeaponStat;
 import me.deecaad.weaponmechanics.wrappers.EntityWrapper;
@@ -66,18 +67,18 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.jar.JarFile;
 
 public class WeaponMechanics extends MechanicsPlugin {
 
     private static @Nullable WeaponMechanics INSTANCE;
 
-    private final @NotNull Map<LivingEntity, EntityWrapper> entityWrappers = new HashMap<>();
+    private final @NotNull Map<LivingEntity, EntityWrapper> entityWrappers = new ConcurrentHashMap<>();
     private @Nullable WeaponHandler weaponHandler;
     private @Nullable ResourcePackListener resourcePackListener;
     private @Nullable ProjectileSpawner projectileSpawner;
@@ -268,6 +269,8 @@ public class WeaponMechanics extends MechanicsPlugin {
     @Override
     public CompletableFuture<Void> handleListeners() {
         debugger.fine("Registering listeners");
+
+        ShootLocationChooser.refreshVivecraftHook();
 
         PluginManager pm = Bukkit.getPluginManager();
         pm.registerEvents(new TriggerPlayerListeners(weaponHandler), this);
@@ -533,15 +536,10 @@ public class WeaponMechanics extends MechanicsPlugin {
         if (entity.getType() == EntityType.PLAYER) {
             return getPlayerWrapper((Player) entity);
         }
-        EntityWrapper wrapper = entityWrappers.get(entity);
-        if (wrapper == null) {
-            if (noAutoAdd) {
-                return null;
-            }
-            wrapper = new EntityWrapper(entity);
-            entityWrappers.put(entity, wrapper);
+        if (noAutoAdd) {
+            return entityWrappers.get(entity);
         }
-        return wrapper;
+        return entityWrappers.computeIfAbsent(entity, EntityWrapper::new);
     }
 
     /**
@@ -552,12 +550,7 @@ public class WeaponMechanics extends MechanicsPlugin {
      * @return the player wrapper
      */
     public @NotNull PlayerWrapper getPlayerWrapper(@NotNull Player player) {
-        EntityWrapper wrapper = entityWrappers.get(player);
-        if (wrapper == null) {
-            PlayerWrapper pw = new PlayerWrapper(player);
-            entityWrappers.put(player, pw);
-            return pw;
-        }
+        EntityWrapper wrapper = entityWrappers.computeIfAbsent(player, key -> new PlayerWrapper((Player) key));
         if (!(wrapper instanceof PlayerWrapper pw)) {
             // Exception is better in this case as we need to know where this mistake happened
             throw new IllegalArgumentException("Tried to get PlayerWrapper from player which didn't have PlayerWrapper (only EntityWrapper)...?");
