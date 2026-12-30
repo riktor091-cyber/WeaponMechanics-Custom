@@ -656,6 +656,16 @@ public class ShootHandler implements IValidator, TriggerListener {
      * would require EntityWrapper.
      */
     public void shoot(LivingEntity livingEntity, String weaponTitle, Vector normalizedDirection) {
+        shootInternal(livingEntity, weaponTitle, null, normalizedDirection);
+    }
+
+    /** Fire from an explicit origin without modifying the caller's location or direction. */
+    public void shoot(LivingEntity livingEntity, String weaponTitle, Location origin, Vector direction) {
+        Vector aim = direction.lengthSquared() < 1.0E-6 ? livingEntity.getEyeLocation().getDirection() : direction.clone().normalize();
+        shootInternal(livingEntity, weaponTitle, origin.clone().setDirection(aim), aim);
+    }
+
+    private void shootInternal(LivingEntity livingEntity, String weaponTitle, @Nullable Location origin, Vector normalizedDirection) {
         Configuration config = WeaponMechanics.getInstance().getWeaponConfigurations();
 
         MechanicManager shootMechanics = config.getObject(weaponTitle + ".Shoot.Mechanics", MechanicManager.class);
@@ -666,8 +676,11 @@ public class ShootHandler implements IValidator, TriggerListener {
         if (projectile == null)
             return;
 
-        EntityWrapper entityWrapper = WeaponMechanics.getInstance().getEntityWrapper(livingEntity);
-        Location shootLocation = getShootLocation(entityWrapper, weaponTitle, true);
+        Location shootLocation = origin;
+        if (shootLocation == null) {
+            EntityWrapper entityWrapper = WeaponMechanics.getInstance().getEntityWrapper(livingEntity);
+            shootLocation = getShootLocation(entityWrapper, weaponTitle, true);
+        }
         double projectileSpeed = config.getDouble(weaponTitle + ".Shoot.Projectile_Speed");
 
         for (int i = 0; i < config.getInt(weaponTitle + ".Shoot.Projectiles_Per_Shot"); ++i) {
